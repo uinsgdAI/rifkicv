@@ -565,16 +565,75 @@ function VenturesEditor({
   onSaved: () => Promise<void>;
   onError: (msg: string | null) => void;
 }) {
-  const [selectedSlug, setSelectedSlug] = useState(ventures[0]?.slug || 'fourseasons');
-  const current = ventures.find((v) => v.slug === selectedSlug) || ventures[0];
+  const baseTemplates: AdminOverviewData['ventures'] = [
+    {
+      id: 0,
+      slug: 'fourseasons',
+      name: 'Fourseasons',
+      accent_colour: '#ff6b4a',
+      logo_key: null,
+      hero_title_en: '',
+      hero_title_id: '',
+      hero_text_en: '',
+      hero_text_id: '',
+      story_en: '',
+      story_id: '',
+      offer_en: '',
+      offer_id: '',
+      meta_json: '{}',
+      faq_json: '[]',
+      updated_at: '',
+    },
+    {
+      id: 0,
+      slug: 'pascal-journey',
+      name: 'Pascal Journey',
+      accent_colour: '#10b981',
+      logo_key: null,
+      hero_title_en: '',
+      hero_title_id: '',
+      hero_text_en: '',
+      hero_text_id: '',
+      story_en: '',
+      story_id: '',
+      offer_en: '',
+      offer_id: '',
+      meta_json: '{}',
+      faq_json: '[]',
+      updated_at: '',
+    },
+    {
+      id: 0,
+      slug: 'pascal-academy',
+      name: 'Pascal Academy',
+      accent_colour: '#2438d6',
+      logo_key: null,
+      hero_title_en: '',
+      hero_title_id: '',
+      hero_text_en: '',
+      hero_text_id: '',
+      story_en: '',
+      story_id: '',
+      offer_en: '',
+      offer_id: '',
+      meta_json: '{}',
+      faq_json: '[]',
+      updated_at: '',
+    },
+  ];
+  const mergedVentures = baseTemplates.map(
+    (tpl) => ventures.find((v) => v.slug === tpl.slug) || tpl
+  );
+
+  const [selectedSlug, setSelectedSlug] = useState<string>(mergedVentures[0].slug);
+  const current = mergedVentures.find((v) => v.slug === selectedSlug) || mergedVentures[0];
   const [form, setForm] = useState(() => ({ ...current }));
 
   useEffect(() => {
-    const match = ventures.find((v) => v.slug === selectedSlug);
+    const match = mergedVentures.find((v) => v.slug === selectedSlug);
     if (match) setForm({ ...match });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSlug, ventures]);
-
-  if (!current) return null;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -611,8 +670,8 @@ function VenturesEditor({
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        {ventures.map((v) => (
+      <div className="flex flex-wrap gap-2">
+        {mergedVentures.map((v) => (
           <button
             key={v.slug}
             type="button"

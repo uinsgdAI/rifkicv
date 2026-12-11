@@ -170,3 +170,62 @@ test('admin routes validate input with Zod and filter draft/unconsented records 
     cleanup();
   }
 });
+
+test('fresh unmigrated D1 database auto-initializes schema and allows upserting ventures', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rifki-blank-'));
+  try {
+    const db = createLocalD1(path.join(dir, 'blank.sqlite'));
+    const media = createLocalMediaBucket(path.join(dir, 'media'));
+    const env: WorkerEnv = {
+      DB: db,
+      MEDIA: media,
+      ADMIN_EMAILS: 'rfkaryan@gmail.com',
+      ADMIN_SESSION_SECRET: 'test-session-secret-at-least-32-chars-long',
+      ADMIN_PASSCODE: 'secret-passcode-123',
+    };
+
+    const app = createApiApp();
+
+    const bootRes = await app.fetch(new Request('http://localhost/api/public/bootstrap'), env);
+    assert.equal(bootRes.status, 200);
+    const bootJson = (await bootRes.json()) as { ok: boolean; data: { ventures: unknown[] } };
+    assert.equal(bootJson.ok, true);
+    assert.equal(bootJson.data.ventures.length, 0);
+
+    const statusRes = await app.fetch(new Request('http://localhost/api/auth/status'), env);
+    assert.equal(statusRes.status, 200);
+
+    const token = await issueSessionToken('rfkaryan@gmail.com', env);
+    const upsertRes = await app.fetch(
+      new Request('http://localhost/api/admin/ventures/fourseasons', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: 'Fourseasons',
+          accent_colour: '#ff6b4a',
+          hero_title_en: 'Four moods.',
+          hero_title_id: 'Empat suasana.',
+          hero_text_en: 'Brand study.',
+          hero_text_id: 'Studi merek.',
+          story_en: 'Story EN',
+          story_id: 'Cerita ID',
+          offer_en: '',
+          offer_id: '',
+          meta_json: '{}',
+          faq_json: '[]',
+        }),
+      }),
+      env
+    );
+    assert.equal(upsertRes.status, 200);
+    const upsertJson = (await upsertRes.json()) as { ok: boolean; data: { slug: string } };
+    assert.equal(upsertJson.ok, true);
+    assert.equal(upsertJson.data.slug, 'fourseasons');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+

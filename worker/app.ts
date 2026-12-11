@@ -25,6 +25,7 @@ import {
   verifyPasscodeHash,
 } from './auth';
 import { parseJsonSafe, sanitizeMarkdownText, sanitizePlainText } from './sanitize';
+import { ensureSchema } from './schema';
 
 type AppEnv = {
   Bindings: WorkerEnv;
@@ -121,6 +122,11 @@ export function createApiApp() {
   const app = new Hono<AppEnv>();
 
   // --- Auth status / setup / login (for local preview & standalone environments) ---
+  app.use('/api/auth/*', async (c, next) => {
+    await ensureSchema(c.env.DB);
+    await next();
+  });
+
   app.get('/api/auth/status', async (c) => {
     const cfEnabled = Boolean(c.env.TEAM_DOMAIN && c.env.POLICY_AUD);
     const authResult = await authenticateAdminRequest(c.req.raw, c.env);
@@ -288,6 +294,7 @@ export function createApiApp() {
 
   // --- Public Read-Only API (cached 60s at edge, published/consented only) ---
   app.use('/api/public/*', async (c, next) => {
+    await ensureSchema(c.env.DB);
     await next();
     if (c.req.method === 'GET' && c.res.status === 200) {
       c.res.headers.set('Cache-Control', 'public, max-age=60, s-maxage=60');
@@ -396,6 +403,7 @@ export function createApiApp() {
 
   // --- Protected Admin Routes (/api/admin/*) ---
   app.use('/api/admin/*', async (c, next) => {
+    await ensureSchema(c.env.DB);
     const auth = await authenticateAdminRequest(c.req.raw, c.env);
     if (!auth) {
       return jsonError(
@@ -459,7 +467,7 @@ export function createApiApp() {
     });
   });
 
-  // Ventures Update
+  // Ventures Update / Upsert
   app.put('/api/admin/ventures/:slug', async (c) => {
     const slugParsed = VentureSlugSchema.safeParse(c.req.param('slug'));
     if (!slugParsed.success) return jsonError(c, 404, 'NOT_FOUND', 'Venture not found');
@@ -468,7 +476,6 @@ export function createApiApp() {
     const existing = await c.env.DB.prepare('SELECT * FROM ventures WHERE slug = ?')
       .bind(slug)
       .first();
-    if (!existing) return jsonError(c, 404, 'NOT_FOUND', 'Venture not found');
 
     const body = await c.req.json().catch(() => null);
     const parsed = VentureUpdateSchema.safeParse(body);
@@ -482,36 +489,66 @@ export function createApiApp() {
       );
     }
 
-    await saveRevision(c.env.DB, 'ventures', slug, existing);
     const d = parsed.data;
-    await c.env.DB.prepare(
-      `UPDATE ventures SET
-        name = ?, accent_colour = ?, logo_key = ?,
-        hero_title_en = ?, hero_title_id = ?,
-        hero_text_en = ?, hero_text_id = ?,
-        story_en = ?, story_id = ?,
-        offer_en = ?, offer_id = ?,
-        meta_json = ?, faq_json = ?,
-        updated_at = datetime('now')
-      WHERE slug = ?`
-    )
-      .bind(
-        sanitizePlainText(d.name),
-        d.accent_colour,
-        d.logo_key ?? null,
-        sanitizePlainText(d.hero_title_en),
-        sanitizePlainText(d.hero_title_id),
-        sanitizePlainText(d.hero_text_en),
-        sanitizePlainText(d.hero_text_id),
-        sanitizeMarkdownText(d.story_en),
-        sanitizeMarkdownText(d.story_id),
-        sanitizeMarkdownText(d.offer_en),
-        sanitizeMarkdownText(d.offer_id),
-        d.meta_json,
-        d.faq_json,
-        slug
+    if (existing) {
+      await saveRevision(c.env.DB, 'ventures', slug, existing);
+      await c.env.DB.prepare(
+        `UPDATE ventures SET
+          name = ?, accent_colour = ?, logo_key = ?,
+          hero_title_en = ?, hero_title_id = ?,
+          hero_text_en = ?, hero_text_id = ?,
+          story_en = ?, story_id = ?,
+          offer_en = ?, offer_id = ?,
+          meta_json = ?, faq_json = ?,
+          updated_at = datetime('now')
+        WHERE slug = ?`
       )
-      .run();
+        .bind(
+          sanitizePlainText(d.name),
+          d.accent_colour,
+          d.logo_key ?? null,
+          sanitizePlainText(d.hero_title_en),
+          sanitizePlainText(d.hero_title_id),
+          sanitizePlainText(d.hero_text_en),
+          sanitizePlainText(d.hero_text_id),
+          sanitizeMarkdownText(d.story_en),
+          sanitizeMarkdownText(d.story_id),
+          sanitizeMarkdownText(d.offer_en),
+          sanitizeMarkdownText(d.offer_id),
+          d.meta_json,
+          d.faq_json,
+          slug
+        )
+        .run();
+    } else {
+      await c.env.DB.prepare(
+        `INSERT INTO ventures (
+          slug, name, accent_colour, logo_key,
+          hero_title_en, hero_title_id,
+          hero_text_en, hero_text_id,
+          story_en, story_id,
+          offer_en, offer_id,
+          meta_json, faq_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(
+          slug,
+          sanitizePlainText(d.name),
+          d.accent_colour,
+          d.logo_key ?? null,
+          sanitizePlainText(d.hero_title_en),
+          sanitizePlainText(d.hero_title_id),
+          sanitizePlainText(d.hero_text_en),
+          sanitizePlainText(d.hero_text_id),
+          sanitizeMarkdownText(d.story_en),
+          sanitizeMarkdownText(d.story_id),
+          sanitizeMarkdownText(d.offer_en),
+          sanitizeMarkdownText(d.offer_id),
+          d.meta_json,
+          d.faq_json
+        )
+        .run();
+    }
 
     const updated = await c.env.DB.prepare('SELECT * FROM ventures WHERE slug = ?')
       .bind(slug)

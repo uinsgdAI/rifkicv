@@ -8,5 +8,5 @@
     "types": ["@cloudflare/workers-types"],
     "noEmit": true
   },
-  "include": ["worker/index.ts", "worker/app.ts", "worker/auth.ts", "worker/db-types.ts", "worker/sanitize.ts", "shared/**/*.ts"]
+  "include": ["worker/index.ts", "worker/app.ts", "worker/auth.ts", "worker/db-types.ts", "worker/sanitize.ts", "worker/schema.ts", "shared/**/*.ts"]
 }

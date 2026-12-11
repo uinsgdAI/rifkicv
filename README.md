@@ -54,27 +54,17 @@ Built with React, TypeScript (strict), Tailwind CSS, GSAP + ScrollTrigger + Drag
 
 ---
 
-## 3. Creating the D1 Database, R2 Bucket & Cloudflare Access
+## 3. D1 Database, R2 Bucket & Cloudflare Access
 
-1. Log in to Wrangler:
+`wrangler.jsonc` intentionally omits `database_id` so **Cloudflare Workers Builds / Wrangler** automatically provisions both the D1 database (`rifki-portfolio-db`) and R2 bucket (`rifki-portfolio-media`) on first deploy, and the Worker automatically creates empty tables on first request.
+
+1. Once deployed, if you also manage the database via Wrangler CLI from your computer:
    ```bash
    npx wrangler login
+   npx wrangler d1 migrations apply rifki-portfolio-db --remote
    ```
-2. Create the remote D1 database:
-   ```bash
-   npx wrangler d1 create rifki-portfolio-db
-   ```
-   Copy the returned `database_id` into `wrangler.jsonc` (`d1_databases[0].database_id`).
-3. Apply the schema migration to remote D1 (note: do **not** run `0002_seed_dev.sql` in production unless you want placeholder sample records):
-   ```bash
-   npx wrangler d1 execute rifki-portfolio-db --remote --file=./migrations/0001_init.sql
-   ```
-   *(For local Wrangler testing, run `npm run db:migrate:local`.)*
-4. Create the R2 bucket for images:
-   ```bash
-   npx wrangler r2 bucket create rifki-portfolio-media
-   ```
-5. Set up **Cloudflare Access** (Zero Trust dashboard):
+   *(For local Wrangler testing, run `npm run db:migrate:local`. Do **not** run `0002_seed_dev.sql` in production unless you want placeholder sample records.)*
+2. Set up **Cloudflare Access** (Zero Trust dashboard):
    - Go to **Zero Trust → Access → Applications → Add an application → Self-hosted**.
    - Add two paths (or two apps) for your domain: `/admin*` and `/api/admin*`.
    - Create an **Allow** policy restricted to your email allow-list (e.g. `rfkaryan@gmail.com`).
@@ -90,7 +80,7 @@ Built with React, TypeScript (strict), Tailwind CSS, GSAP + ScrollTrigger + Drag
 
 ## 4. Connecting the Repo to Cloudflare & First Deploy
 
-In the **Cloudflare Dashboard → Workers & Pages → Create → Import a repository**:
+In the **Cloudflare Dashboard → Workers & Pages → Create → Import a repository** (Worker name: `rifkicv`):
 1. Select your GitHub repository (`rifki-portfolio`).
 2. Configure **Workers Builds** settings:
    - **Production branch**: `main`
@@ -99,11 +89,13 @@ In the **Cloudflare Dashboard → Workers & Pages → Create → Import a reposi
    - **Non-production branch builds**: Enabled (generates preview URLs automatically for feature branches).
 3. Click **Save and Deploy**. Every push to `main` now builds and deploys your SPA + Hono Worker automatically.
 
+*(Tip: After the first successful deploy creates `rifki-portfolio-db`, you can copy its UUID from Cloudflare Dashboard → D1 and optionally pin `"database_id"` in `wrangler.jsonc` for explicit tracking.)*
+
 ---
 
 ## 5. Attaching a Custom Domain
 
-1. In Cloudflare Dashboard → **Workers & Pages → rifki-portfolio → Settings → Domains & Routes → Add → Custom Domain**.
+1. In Cloudflare Dashboard → **Workers & Pages → rifkicv → Settings → Domains & Routes → Add → Custom Domain**.
 2. Enter your domain (e.g. `rifkiaria.com`) once your DNS zone is active on Cloudflare.
 3. Cloudflare automatically provisions the SSL certificate and DNS records.
 
@@ -119,7 +111,7 @@ In the **Cloudflare Dashboard → Workers & Pages → Create → Import a reposi
 
 ## 7. Rolling Back a Bad Deploy
 
-- **Via Cloudflare Dashboard**: Open **Workers & Pages → rifki-portfolio → Deployments**, pick the last healthy version, and click **Rollback to this deployment**.
+- **Via Cloudflare Dashboard**: Open **Workers & Pages → rifkicv → Deployments**, pick the last healthy version, and click **Rollback to this deployment**.
 - **Via Git**: Run `git revert HEAD && git push origin main` so Cloudflare rebuilds the previous commit cleanly.
 
 ---

@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "rifki-aria-portfolio",
+  "name": "rifkicv",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
@@ -14,7 +14,6 @@
     {
       "binding": "DB",
       "database_name": "rifki-portfolio-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
       "migrations_dir": "migrations"
     }
   ],
