@@ -1,0 +1,8 @@
+# Cloudflare Workers local development secrets (git-ignored)
+# Copy to .dev.vars and fill values when running `npx wrangler dev`
+
+TEAM_DOMAIN="https://your-team.cloudflareaccess.com"
+POLICY_AUD=""
+ADMIN_EMAILS="rfkaryan@gmail.com"
+ADMIN_SESSION_SECRET=""
+ADMIN_PASSCODE=""
